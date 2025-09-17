@@ -1,0 +1,218 @@
+/* styles.css - Estilos adicionales para la aplicación */
+
+/* Mejoras para tablas */
+.table-responsive {
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* Estilos para formularios */
+.form-floating {
+    margin-bottom: 1rem;
+}
+
+/* Botones de acción */
+.btn-action {
+    transition: all 0.3s ease;
+}
+
+.btn-action:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+/* Tarjetas de producto */
+.product-card {
+    transition: transform 0.3s ease;
+}
+
+.product-card:hover {
+    transform: translateY(-5px);
+}
+
+/* Modal personalizado */
+.modal-content {
+    border-radius: 12px;
+    border: none;
+}
+
+/* Badges personalizados */
+.badge-outline {
+    background-color: transparent;
+    border: 1px solid;
+}
+
+/* Animaciones personalizadas */
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+
+.pulse {
+    animation: pulse 2s infinite;
+}
+
+/* Estilos para el escáner */
+.scanner-active {
+    animation: scanner-line 2s infinite linear;
+}
+
+@keyframes scanner-line {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100%); }
+}
+
+/* Responsividad mejorada */
+@media (max-width: 576px) {
+    .dashboard-card h2 {
+        font-size: 1.5rem;
+    }
+    
+    .sidebar-collapsed #sidebar {
+        width: 70px;
+    }
+    
+    .sidebar-collapsed #sidebar .sidebar-header h3,
+    .sidebar-collapsed #sidebar ul li a span {
+        display: none;
+    }
+    
+    .sidebar-collapsed #content {
+        width: calc(100% - 70px);
+        margin-left: 70px;
+    }
+}
+
+/* Modo oscuro */
+[data-bs-theme="dark"] {
+    --bs-body-bg: #121212;
+    --bs-body-color: #fff;
+}
+
+/* Loader personalizado */
+.loader {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #0d6efd;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 20px auto;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Estilos para el modo de cámara activa */
+.camera-active .scanner-container {
+    border: 2px solid var(--success);
+}
+
+.camera-active .scanner-overlay {
+    border: 2px solid var(--success);
+    box-shadow: 0 0 0 100vmax rgba(25, 135, 84, 0.3);
+}
+
+/* Estilos para los resultados del escáner */
+#scanned-product-details {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid var(--primary);
+}
+
+.product-detail-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.product-detail-label {
+    font-weight: 600;
+    color: var(--dark);
+}
+
+.product-detail-value {
+    color: var(--secondary);
+}
+
+/* Mejoras para la sidebar en móviles */
+@media (max-width: 768px) {
+    #sidebar {
+        transform: translateX(-100%);
+        width: var(--sidebar-width);
+    }
+    
+    #sidebar.active {
+        transform: translateX(0);
+    }
+    
+    #content {
+        width: 100%;
+        margin-left: 0;
+    }
+    
+    .sidebar-toggle {
+        display: block !important;
+        position: fixed;
+        top: 15px;
+        left: 15px;
+        z-index: 1100;
+    }
+}
+
+/* Mejoras para las notificaciones */
+.notification.info {
+    background-color: var(--primary);
+}
+
+.notification {
+    display: flex;
+    align-items: center;
+}
+
+.notification i {
+    font-size: 1.2rem;
+}
+
+/* Estilos para el formulario de login */
+.login-container {
+    backdrop-filter: blur(10px);
+    background: rgba(255, 255, 255, 0.95);
+}
+
+/* Efectos de hover para las tarjetas del dashboard */
+.dashboard-card {
+    transition: all 0.3s ease;
+}
+
+.dashboard-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
+}
+
+/* Estilos para los botones de acción en tablas */
+.table .btn {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+}
+
+/* Estilos para los inputs con iconos */
+.input-with-icon {
+    position: relative;
+}
+
+.input-with-icon i {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--secondary);
+}
+
+.input-with-icon input {
+    padding-left: 35px;
+}
