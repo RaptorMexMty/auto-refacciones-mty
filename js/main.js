@@ -8,14 +8,28 @@ class AutoRefaccionesApp {
     }
 
     initializeDB() {
-        // Intentar cargar datos existentes del localStorage
+        // CAMBIO #1: Solo cargar datos existentes, NO crear por defecto si ya existen
         const savedDB = localStorage.getItem('autoRefaccionesDB');
         
         if (savedDB) {
-            return JSON.parse(savedDB);
+            try {
+                // Intentar parsear datos guardados
+                const parsedDB = JSON.parse(savedDB);
+                
+                // CAMBIO #2: Validar que los datos tengan la estructura correcta
+                if (parsedDB.products && parsedDB.sales && parsedDB.customers && parsedDB.users) {
+                    console.log('✅ Datos cargados correctamente desde localStorage');
+                    return parsedDB;
+                } else {
+                    console.log('⚠️ Datos corruptos, usando datos por defecto');
+                }
+            } catch (error) {
+                console.error('❌ Error parseando datos:', error);
+            }
         }
         
-        // Base de datos por defecto
+        // Solo crear datos por defecto si NO hay datos guardados válidos
+        console.log('🆕 Creando base de datos por defecto');
         return {
             products: [
                 { 
@@ -121,9 +135,12 @@ class AutoRefaccionesApp {
     }
 
     init() {
-        this.saveDB();
+        // CAMBIO #3: QUITAR this.saveDB() de aquí - solo se guarda al final si es necesario
+        // Ahora solo inicializamos y mostramos datos
         this.setupEventListeners();
-        this.updateDashboard();
+        
+        // CAMBIO #4: Mostrar dashboard DESDE el inicio (no esperar navegación)
+        this.showDashboard();
         this.checkLowStock();
         
         // Configurar Service Worker para funcionalidad offline
@@ -136,10 +153,30 @@ class AutoRefaccionesApp {
                     console.log('SW registration failed: ', registrationError);
                 });
         }
+        
+        // CAMBIO #5: Guardar datos iniciales SOLO si son nuevos
+        if (!localStorage.getItem('autoRefaccionesDB')) {
+            this.saveDB();
+            console.log('💾 Datos iniciales guardados');
+        }
     }
 
+    // CAMBIO #6: Mejorar el método de guardado con validación
     saveDB() {
-        localStorage.setItem('autoRefaccionesDB', JSON.stringify(this.db));
+        try {
+            // Validar que los datos no estén vacíos antes de guardar
+            if (!this.db.products || this.db.products.length === 0) {
+                console.warn('⚠️ Intentando guardar sin productos - usando datos por defecto');
+                return;
+            }
+            
+            localStorage.setItem('autoRefaccionesDB', JSON.stringify(this.db));
+            console.log('💾 Base de datos guardada correctamente');
+            console.log(`📊 Productos: ${this.db.products.length}, Ventas: ${this.db.sales.length}, Clientes: ${this.db.customers.length}`);
+        } catch (error) {
+            console.error('❌ Error guardando datos:', error);
+            this.showNotification('error', 'Error guardando datos. Verifica el espacio en el navegador.');
+        }
     }
 
     setupEventListeners() {
@@ -158,35 +195,49 @@ class AutoRefaccionesApp {
         });
 
         // Scanner button
-        document.getElementById('scan-button').addEventListener('click', () => {
+        document.getElementById('scan-button')?.addEventListener('click', () => {
             this.activateScanner();
         });
 
         // Activate camera button
-        document.getElementById('activate-camera').addEventListener('click', () => {
+        document.getElementById('activate-camera')?.addEventListener('click', () => {
             this.activateCamera();
         });
 
         // Manual barcode button
-        document.getElementById('manual-barcode').addEventListener('click', () => {
+        document.getElementById('manual-barcode')?.addEventListener('click', () => {
             this.handleBarcodeInput();
         });
 
         // Barcode input
-        document.getElementById('barcode-input').addEventListener('keypress', (e) => {
+        document.getElementById('barcode-input')?.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') {
                 this.handleBarcodeInput();
             }
         });
 
         // Low stock alert toggle
-        document.getElementById('low-stock-alert').addEventListener('change', (e) => {
+        document.getElementById('low-stock-alert')?.addEventListener('change', (e) => {
             this.toggleLowStockAlert(e.target.checked);
         });
 
         // Help button
-        document.getElementById('help-btn').addEventListener('click', () => {
+        document.getElementById('help-btn')?.addEventListener('click', () => {
             this.showHelp();
+        });
+
+        // CAMBIO #7: Agregar listener para cambios en localStorage (sincronización entre pestañas)
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'autoRefaccionesDB' && e.newValue) {
+                try {
+                    const updatedDB = JSON.parse(e.newValue);
+                    Object.assign(this.db, updatedDB);
+                    console.log('🔄 Datos sincronizados desde otra pestaña');
+                    this.updateDashboard();
+                } catch (error) {
+                    console.error('Error sincronizando datos:', error);
+                }
+            }
         });
     }
 
@@ -200,10 +251,10 @@ class AutoRefaccionesApp {
             this.currentUser = user;
             
             // Animación de salida
-            document.querySelector('.login-container').classList.add('animate__zoomOut');
+            document.querySelector('.login-container')?.classList.add('animate__zoomOut');
             
             setTimeout(() => {
-                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('login-screen')?.style.display = 'none';
                 this.showNotification('success', `Bienvenido, ${user.name}`);
                 this.updateDashboard();
             }, 500);
@@ -220,25 +271,80 @@ class AutoRefaccionesApp {
         link.classList.add('active');
         
         // Actualizar título de la sección
-        const sectionName = link.querySelector('span').textContent;
-        document.getElementById('section-title').textContent = sectionName;
+        const sectionName = link.querySelector('span')?.textContent || 'Dashboard';
+        document.getElementById('section-title')?.textContent = sectionName;
         
-        // Aquí se cargaría el contenido de la sección correspondiente
-        // Por ahora solo manejamos el dashboard
-        if (link.getAttribute('href') === '#dashboard') {
-            this.showDashboard();
-        } else if (link.getAttribute('href') === '#logout') {
-            this.handleLogout();
-        } else {
-            this.showNotification('info', `Sección ${sectionName} en desarrollo`);
+        // Manejar navegación
+        const href = link.getAttribute('href');
+        switch (href) {
+            case '#dashboard':
+                this.showDashboard();
+                break;
+            case '#inventory':
+                // CAMBIO #8: Implementar navegación básica para inventario
+                this.showInventorySection();
+                break;
+            case '#sales':
+                // CAMBIO #9: Implementar navegación básica para ventas
+                this.showSalesSection();
+                break;
+            case '#customers':
+                this.showNotification('info', 'Gestión de clientes en desarrollo');
+                break;
+            case '#reports':
+                this.showNotification('info', 'Reportes en desarrollo');
+                break;
+            case '#settings':
+                this.showNotification('info', 'Configuración en desarrollo');
+                break;
+            case '#logout':
+                this.handleLogout();
+                break;
+            default:
+                this.showNotification('info', `Sección ${sectionName} en desarrollo`);
         }
     }
 
+    // CAMBIO #10: Nuevo método para mostrar dashboard
+    showDashboard() {
+        // Mostrar/ocultar secciones
+        document.querySelectorAll('.section-content').forEach(section => {
+            section.classList.add('d-none');
+        });
+        document.getElementById('dashboard-section')?.classList.remove('d-none');
+        
+        this.updateDashboard();
+    }
+
+    // CAMBIO #11: Nuevo método para sección de inventario
+    showInventorySection() {
+        document.querySelectorAll('.section-content').forEach(section => {
+            section.classList.add('d-none');
+        });
+        // Aquí cargarías tu vista de inventario
+        this.showNotification('info', 'Gestión de Inventario - En desarrollo');
+        
+        // Mostrar tabla de productos (ejemplo básico)
+        console.log('📦 Productos en inventario:', this.db.products);
+    }
+
+    // CAMBIO #12: Nuevo método para sección de ventas
+    showSalesSection() {
+        document.querySelectorAll('.section-content').forEach(section => {
+            section.classList.add('d-none');
+        });
+        this.showNotification('success', `Ventas registradas: ${this.db.sales.length}`);
+        console.log('💰 Historial de ventas:', this.db.sales);
+    }
+
     handleLogout() {
-        document.getElementById('login-screen').style.display = 'flex';
-        document.querySelector('.login-container').classList.remove('animate__zoomOut');
-        document.querySelector('.login-container').classList.add('animate__zoomIn');
+        document.getElementById('login-screen')?.style.display = 'flex';
+        document.querySelector('.login-container')?.classList.remove('animate__zoomOut');
+        document.querySelector('.login-container')?.classList.add('animate__zoomIn');
         this.currentUser = null;
+        
+        // CAMBIO #13: Guardar antes de logout
+        this.saveDB();
     }
 
     activateScanner() {
@@ -255,7 +361,7 @@ class AutoRefaccionesApp {
 
     activateCamera() {
         this.showNotification('info', 'Activando cámara...');
-        document.querySelector('.scanner-container').classList.add('camera-active');
+        document.querySelector('.scanner-container')?.classList.add('camera-active');
         
         // Simular activación de cámara
         setTimeout(() => {
@@ -272,7 +378,7 @@ class AutoRefaccionesApp {
             this.showProductDetails(product);
         } else {
             this.showNotification('error', 'Producto no encontrado');
-            document.getElementById('scanner-result').classList.add('d-none');
+            document.getElementById('scanner-result')?.classList.add('d-none');
         }
     }
 
@@ -307,20 +413,32 @@ class AutoRefaccionesApp {
             </div>
         `;
         
-        resultContainer.classList.remove('d-none');
+        resultContainer?.classList.remove('d-none');
         
         // Agregar event listeners a los botones
-        document.getElementById('add-to-cart').addEventListener('click', () => {
-            this.showNotification('success', `${product.name} agregado al carrito`);
+        document.getElementById('add-to-cart')?.addEventListener('click', () => {
+            this.addToCart(product);
         });
         
-        document.getElementById('view-details').addEventListener('click', () => {
+        document.getElementById('view-details')?.addEventListener('click', () => {
             this.showNotification('info', `Mostrando detalles de ${product.name}`);
         });
     }
 
+    // CAMBIO #14: Nuevo método para agregar al carrito
+    addToCart(product) {
+        // Aquí implementarías tu lógica de carrito
+        console.log('🛒 Agregando al carrito:', product);
+        this.showNotification('success', `${product.name} agregado al carrito`);
+        
+        // CAMBIO #15: Guardar después de agregar al carrito
+        this.saveDB();
+    }
+
     toggleLowStockAlert(active) {
         this.db.settings.lowStockAlert = active;
+        
+        // CAMBIO #16: LLAMAR A saveDB() DESPUÉS DE CAMBIAR CONFIGURACIÓN
         this.saveDB();
         
         if (active) {
@@ -352,19 +470,19 @@ class AutoRefaccionesApp {
         const monthProfit = this.db.sales.reduce((sum, sale) => sum + (sale.total * 0.3), 0);
         
         // Actualizar DOM
-        document.getElementById('sales-today').textContent = `$${totalSales.toFixed(2)}`;
-        document.getElementById('transactions-today').textContent = `${todaySales.length} transacciones`;
-        document.getElementById('total-products').textContent = this.db.products.length.toLocaleString();
-        document.getElementById('total-customers').textContent = this.db.customers.length.toLocaleString();
-        document.getElementById('month-profit').textContent = `$${monthProfit.toFixed(2)}`;
+        document.getElementById('sales-today')?.textContent = `$${totalSales.toFixed(2)}`;
+        document.getElementById('transactions-today')?.textContent = `${todaySales.length} transacciones`;
+        document.getElementById('total-products')?.textContent = this.db.products.length.toLocaleString();
+        document.getElementById('total-customers')?.textContent = this.db.customers.length.toLocaleString();
+        document.getElementById('month-profit')?.textContent = `$${monthProfit.toFixed(2)}`;
         
         // Contar productos con stock bajo
         const lowStockCount = this.db.products.filter(p => p.stock <= p.minStock).length;
-        document.getElementById('low-stock-count').textContent = `${lowStockCount} bajos en inventario`;
+        document.getElementById('low-stock-count')?.textContent = `${lowStockCount} bajos en inventario`;
         
         // Contar clientes nuevos este mes (simulado)
         const newCustomers = Math.floor(Math.random() * 10) + 1;
-        document.getElementById('new-customers').textContent = `+${newCustomers} este mes`;
+        document.getElementById('new-customers')?.textContent = `+${newCustomers} este mes`;
         
         // Actualizar tabla de productos con stock bajo
         this.updateLowStockTable();
@@ -377,7 +495,20 @@ class AutoRefaccionesApp {
         const lowStockProducts = this.db.products.filter(p => p.stock <= p.minStock);
         const tableBody = document.getElementById('low-stock-products');
         
+        if (!tableBody) return;
+        
         tableBody.innerHTML = '';
+        
+        if (lowStockProducts.length === 0) {
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-3">
+                        No hay productos con inventario bajo
+                    </td>
+                </tr>
+            `;
+            return;
+        }
         
         lowStockProducts.forEach(product => {
             const row = document.createElement('tr');
@@ -391,7 +522,7 @@ class AutoRefaccionesApp {
             row.innerHTML = `
                 <td>
                     <div class="d-flex align-items-center">
-                        <img src="${product.image}" class="product-img me-2">
+                        <img src="${product.image}" class="product-img me-2" alt="${product.name}">
                         <div>${product.name}</div>
                     </div>
                 </td>
@@ -417,9 +548,22 @@ class AutoRefaccionesApp {
 
     updateRecentSales() {
         const tableBody = document.getElementById('recent-sales');
+        if (!tableBody) return;
+        
         const recentSales = this.db.sales.slice(0, 5); // Últimas 5 ventas
         
         tableBody.innerHTML = '';
+        
+        if (recentSales.length === 0) {
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="text-center text-muted py-3">
+                        No hay ventas recientes
+                    </td>
+                </tr>
+            `;
+            return;
+        }
         
         recentSales.forEach(sale => {
             const row = document.createElement('tr');
@@ -437,9 +581,15 @@ class AutoRefaccionesApp {
         const product = this.db.products.find(p => p.id === productId);
         if (product) {
             // Simular surtido de producto
+            const cantidadAnterior = product.stock;
             product.stock += 20;
+            
+            // CAMBIO #17: LLAMAR A saveDB() DESPUÉS DE MODIFICAR PRODUCTO
             this.saveDB();
-            this.showNotification('success', `Se surtieron 20 unidades de ${product.name}`);
+            
+            this.showNotification('success', 
+                `Se surtieron 20 unidades de ${product.name}. Stock anterior: ${cantidadAnterior}, Nuevo stock: ${product.stock}`
+            );
             this.updateDashboard();
         }
     }
@@ -450,6 +600,8 @@ class AutoRefaccionesApp {
 
     showNotification(type, message) {
         const notification = document.getElementById('success-notification');
+        if (!notification) return;
+        
         notification.className = `notification ${type}`;
         
         let icon = 'info-circle';
@@ -470,7 +622,10 @@ class AutoRefaccionesApp {
     addProduct(product) {
         product.id = this.db.nextIds.product++;
         this.db.products.push(product);
+        
+        // CAMBIO #18: LLAMAR A saveDB() DESPUÉS DE AGREGAR PRODUCTO
         this.saveDB();
+        
         this.showNotification('success', 'Producto agregado correctamente');
         this.updateDashboard();
     }
@@ -479,7 +634,10 @@ class AutoRefaccionesApp {
         const index = this.db.products.findIndex(p => p.id === id);
         if (index !== -1) {
             this.db.products[index] = {...this.db.products[index], ...updates};
+            
+            // CAMBIO #19: LLAMAR A saveDB() DESPUÉS DE ACTUALIZAR PRODUCTO
             this.saveDB();
+            
             this.showNotification('success', 'Producto actualizado correctamente');
             this.updateDashboard();
         }
@@ -487,7 +645,10 @@ class AutoRefaccionesApp {
 
     deleteProduct(id) {
         this.db.products = this.db.products.filter(p => p.id !== id);
+        
+        // CAMBIO #20: LLAMAR A saveDB() DESPUÉS DE ELIMINAR PRODUCTO
         this.saveDB();
+        
         this.showNotification('success', 'Producto eliminado correctamente');
         this.updateDashboard();
     }
@@ -503,18 +664,67 @@ class AutoRefaccionesApp {
             const product = this.db.products.find(p => p.id === item.productId);
             if (product) {
                 product.stock -= item.quantity;
+                // Validar que no quede stock negativo
+                if (product.stock < 0) {
+                    product.stock = 0;
+                    this.showNotification('warning', `Stock insuficiente para ${product.name}`);
+                }
             }
         });
         
         this.db.sales.unshift(sale); // Agregar al inicio del array
+        
+        // CAMBIO #21: LLAMAR A saveDB() DESPUÉS DE REGISTRAR VENTA
         this.saveDB();
-        this.showNotification('success', 'Venta registrada correctamente');
+        
+        this.showNotification('success', `Venta #${sale.id} registrada correctamente - Total: $${sale.total.toFixed(2)}`);
         
         // Actualizar dashboard
         this.updateDashboard();
         
         // Verificar stock bajo después de la venta
         this.checkLowStock();
+    }
+
+    // CAMBIO #22: Métodos adicionales para gestión de usuarios
+    addUser(user) {
+        user.id = this.db.nextIds.user++;
+        this.db.users.push(user);
+        
+        // CAMBIO #23: Guardar usuarios
+        this.saveDB();
+        
+        this.showNotification('success', 'Usuario agregado correctamente');
+    }
+
+    updateUser(id, updates) {
+        const index = this.db.users.findIndex(u => u.id === id);
+        if (index !== -1) {
+            this.db.users[index] = {...this.db.users[index], ...updates};
+            
+            // CAMBIO #24: Guardar usuarios
+            this.saveDB();
+            
+            this.showNotification('success', 'Usuario actualizado correctamente');
+        }
+    }
+
+    // CAMBIO #25: Método para exportar backup (útil para ti)
+    exportBackup() {
+        try {
+            const dataStr = JSON.stringify(this.db, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(dataBlob);
+            link.download = `backup-autorefacciones-${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            
+            this.showNotification('success', 'Backup exportado correctamente');
+        } catch (error) {
+            console.error('Error exportando backup:', error);
+            this.showNotification('error', 'Error exportando backup');
+        }
     }
 }
 
@@ -524,9 +734,20 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Configurar fecha actual
     const now = new Date();
-    document.getElementById('current-date').textContent = now.toLocaleDateString('es-MX', { 
-        day: 'numeric', 
-        month: 'short', 
-        year: 'numeric' 
-    });
+    const dateElement = document.getElementById('current-date');
+    if (dateElement) {
+        dateElement.textContent = now.toLocaleDateString('es-MX', { 
+            day: 'numeric', 
+            month: 'short', 
+            year: 'numeric' 
+        });
+    }
+    
+    // CAMBIO #26: Agregar botón de backup en el DOM (si existe)
+    const backupBtn = document.getElementById('backup-btn');
+    if (backupBtn) {
+        backupBtn.addEventListener('click', () => {
+            window.app.exportBackup();
+        });
+    }
 });
